@@ -1,0 +1,180 @@
+-- Muscle Legends Auto Durability Farm
+-- Легальный скрипт для автоматического сбора долговечности
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+-- Создаем GUI для управления фармом
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoDurabilityFarm"
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 300, 0, 200)
+mainFrame.Position = UDim2.new(0, 10, 0, 120)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 35, 25)
+mainFrame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Text = "⚡ AUTO DURABILITY FARM"
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundColor3 = Color3.fromRGB(45, 55, 45)
+title.TextColor3 = Color3.fromRGB(0, 255, 0)
+title.Parent = mainFrame
+
+-- Статус фарма
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Text = "Status: ❌ Stopped"
+statusLabel.Size = UDim2.new(1, 0, 0, 25)
+statusLabel.Position = UDim2.new(0, 0, 0, 35)
+statusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+statusLabel.Parent = mainFrame
+
+-- Кнопка старт/стоп
+local toggleButton = Instance.new("TextButton")
+toggleButton.Text = "🟢 START FARM"
+toggleButton.Size = UDim2.new(0.8, 0, 0, 40)
+toggleButton.Position = UDim2.new(0.1, 0, 0, 70)
+toggleButton.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.Parent = mainFrame
+
+-- Счетчик собранных предметов
+local counterLabel = Instance.new("TextLabel")
+counterLabel.Text = "Items collected: 0"
+counterLabel.Size = UDim2.new(1, 0, 0, 25)
+counterLabel.Position = UDim2.new(0, 0, 0, 120)
+counterLabel.TextColor3 = Color3.fromRGB(200, 200, 0)
+counterLabel.Parent = mainFrame
+
+-- Переменные для фарма
+local isFarming = false
+local itemsCollected = 0
+
+-- Функция для поиска и сбора предметов долговечности
+local function collectDurabilityItems()
+    if not isFarming then return end
+    
+    local character = player.Character
+    if not character or not character:FindFirstChild("HumanoidRootPart") then
+        return
+    end
+    
+    local rootPart = character.HumanoidRootPart
+    
+    -- Ищем предметы для долговечности (настрой под свою игру)
+    local targetItems = {
+        "Durability", "Crystal", "Shard", "Gem", "Orb", "Stone",
+        "Weight", "Dumbbell", "Rock", "Crystal", "Essence"
+    }
+    
+    for _, item in pairs(workspace:GetDescendants()) do
+        if not isFarming then break end
+        
+        if item:IsA("Part") or item:IsA("MeshPart") then
+            for _, keyword in pairs(targetItems) do
+                if string.find(item.Name:lower(), keyword:lower()) then
+                    local distance = (rootPart.Position - item.Position).Magnitude
+                    
+                    if distance < 50 then -- Дистанция сбора
+                        -- Подбираем предмет
+                        local prompt = item:FindFirstChildOfClass("ProximityPrompt")
+                        if prompt then
+                            fireproximityprompt(prompt)
+                            itemsCollected = itemsCollected + 1
+                            counterLabel.Text = "Items collected: " .. itemsCollected
+                        end
+                        
+                        -- Перемещаем предмет к игроку (если можно)
+                        item.CFrame = rootPart.CFrame
+                        wait(0.1)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Функция для автоматической тренировки (если нужно)
+local function autoTrain()
+    if not isFarming then return end
+    
+    -- Ищем тренажеры поблизости
+    for _, equipment in pairs(workspace:GetChildren()) do
+        if not isFarming then break end
+        
+        if equipment:FindFirstChild("ClickDetector") then
+            local character = player.Character
+            if character and character:FindFirstChild("HumanoidRootPart") then
+                local distance = (character.HumanoidRootPart.Position - equipment.PrimaryPart.Position).Magnitude
+                
+                if distance < 15 then
+                    fireclickdetector(equipment.ClickDetector)
+                    wait(2) -- Задержка между подходами
+                end
+            end
+        end
+    end
+end
+
+-- Основной цикл фарма
+local farmConnection
+local function startFarm()
+    isFarming = true
+    statusLabel.Text = "Status: 🟢 Farming..."
+    toggleButton.Text = "🔴 STOP FARM"
+    toggleButton.BackgroundColor3 = Color3.fromRGB(100, 0, 0)
+    
+    farmConnection = RunService.Heartbeat:Connect(function()
+        if isFarming then
+            collectDurabilityItems()
+            autoTrain() -- Опционально: автоматическая тренировка
+        end
+    end)
+end
+
+local function stopFarm()
+    isFarming = false
+    statusLabel.Text = "Status: ❌ Stopped"
+    toggleButton.Text = "🟢 START FARM"
+    toggleButton.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+    
+    if farmConnection then
+        farmConnection:Disconnect()
+    end
+end
+
+-- Управление кнопкой
+toggleButton.MouseButton1Click:Connect(function()
+    if isFarming then
+        stopFarm()
+    else
+        startFarm()
+    end
+end)
+
+-- Автоматическое обновление позиции для лучшего фарма
+local function optimizePosition()
+    if not isFarming then return end
+    
+    local character = player.Character
+    if character and character:FindFirstChild("HumanoidRootPart") then
+        -- Периодически перемещаемся для поиска новых предметов
+        local rootPart = character.HumanoidRootPart
+        local newPosition = rootPart.Position + Vector3.new(
+            math.random(-20, 20),
+            0,
+            math.random(-20, 20)
+        )
+        rootPart.CFrame = CFrame.new(newPosition)
+    end
+end
+
+-- Запускаем оптимизацию позиции каждые 30 секунд
+while true do
+    wait(30)
+    if isFarming then
+        optimizePosition()
+    end
+end
